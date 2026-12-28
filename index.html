@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tykoon-Spiel – 3D-Unternehmen</title>
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #0f172a;
+      background: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button { font: inherit; }
+    #app { max-width: 1500px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 20px;
+      color: #f8fafc;
+      background: #0f172a;
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 190px; }
+    .logo {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 24px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; }
+    .brand p { margin: 2px 0 0; color: #94a3b8; font-size: 12px; }
+    .stats { display: flex; gap: 10px; margin-left: auto; }
+    .stat {
+      min-width: 110px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+    }
+    .stat span { display: block; color: #94a3b8; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat strong { display: block; margin-top: 3px; font-size: 16px; }
+    .negative { color: #f87171 !important; }
+    .header-actions { display: flex; gap: 8px; }
+    button {
+      padding: 9px 12px;
+      color: #0f172a;
+      background: #e2e8f0;
+      border: 0;
+      border-radius: 9px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease, background 0.12s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); background: #cbd5e1; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.primary { color: #fff; background: #2563eb; }
+    button.primary:hover:not(:disabled) { background: #1d4ed8; }
+    button.danger { color: #b91c1c; background: #fee2e2; }
+    button.danger:hover:not(:disabled) { background: #fecaca; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 16px; }
+    .viewport {
+      position: relative;
+      min-height: 640px;
+      overflow: hidden;
+      background: #dbeafe;
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+    #world { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+    #world:active { cursor: grabbing; }
+    .viewport-overlay {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+    .hint {
+      padding: 8px 12px;
+      color: #334155;
+      background: rgba(255, 255, 255, 0.88);
+      border-radius: 10px;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .view-controls { display: flex; gap: 6px; pointer-events: auto; }
+    .view-controls button { width: 38px; height: 38px; padding: 0; background: rgba(255, 255, 255, 0.92); }
+    .sidebar { display: flex; flex-direction: column; gap: 14px; max-height: 640px; overflow-y: auto; padding-right: 2px; }
+    .panel { padding: 16px; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); }
+    .panel h2 { margin: 0 0 12px; font-size: 16px; }
+    .panel p { margin: 0 0 10px; color: #64748b; font-size: 13px; line-height: 1.5; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-grid > div { padding: 10px; background: #f1f5f9; border-radius: 10px; }
+    .stat-grid span { display: block; color: #64748b; font-size: 11px; }
+    .stat-grid strong { display: block; margin-top: 3px; font-size: 14px; }
+    .button-row { display: flex; gap: 8px; margin-top: 10px; }
+    .button-row button { flex: 1; }
+    .wide { width: 100%; margin-top: 8px; }
+    .build-option { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px; text-align: left; }
+    .build-option:last-child { margin-bottom: 0; }
+    .build-option small { display: block; margin-top: 2px; color: #64748b; font-weight: 400; }
+    .build-option .cost { white-space: nowrap; margin-left: 8px; }
+    #toast {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      max-width: 80%;
+      padding: 10px 16px;
+      color: #fff;
+      background: #0f172a;
+      border-radius: 10px;
+      font-size: 13px;
+      text-align: center;
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .footer { margin: 12px 0 0; color: #64748b; font-size: 12px; text-align: center; }
+    @media (max-width: 1050px) {
+      .topbar { flex-wrap: wrap; }
+      .stats { order: 3; width: 100%; margin-left: 0; }
+      .stat { flex: 1; min-width: 0; }
+      main { grid-template-columns: 1fr; }
+      .viewport { min-height: 540px; }
+      .sidebar { max-height: none; overflow: visible; }
+    }
+    @media (max-width: 600px) {
+      #app { padding: 8px; }
+      .topbar { padding: 12px; gap: 12px; }
+      .header-actions { margin-left: auto; }
+      .stats { display: grid; grid-template-columns: 1fr 1fr; }
+      .viewport { min-height: 460px; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <h1>TYKOON</h1>
+          <p>3D-UnternehmensSimulator</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Geld</span><strong id="money">0 €</strong></div>
+        <div class="stat"><span>Netto / Sek.</span><strong id="netIncome">0 €</strong></div>
+        <div class="stat"><span>Firmenwert</span><strong id="companyValue">0 €</strong></div>
+        <div class="stat"><span>Tag</span><strong id="day">1</strong></div>
+      </div>
+      <div class="header-actions">
+        <button id="speedBtn">1× Tempo</button>
+        <button id="saveBtn">Speichern</button>
+      </div>
+    </header>
+    <main>
+      <section class="viewport">
+        <canvas id="world" aria-label="Interaktive 3D-Unternehmenswelt"></canvas>
+        <div class="viewport-overlay">
+          <div class="hint">Ziehen zum Drehen · Klick zum Auswählen</div>
+          <div class="view-controls">
+            <button id="rotateLeft" title="Ansicht links drehen">↶</button>
+            <button id="rotateRight" title="Ansicht rechts drehen">↷</button>
+            <button id="zoomIn" title="Vergrößern">+</button>
+            <button id="zoomOut" title="Verkleinern">−</button>
+          </div>
+        </div>
+        <div id="toast" role="status"></div>
+      </section>
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Unternehmen</h2>
+          <div class="stat-grid">
+            <div><span>Mitarbeiter</span><strong id="employees">0</strong></div>
+            <div><span>Gesamteinnahmen</span><strong id="totalEarned">0 €</strong></div>
+          </div>
+          <button id="resetBtn" class="danger wide">Spiel zurücksetzen</button>
+        </section>
+        <section class="panel">
+          <h2 id="selectionTitle">Auswahl</h2>
+          <div id="selectionContent"></div>
+        </section>
+        <section class="panel">
+          <h2>Betrieb bauen</h2>
+          <p>Wähle ein leeres, freigeschaltetes Grundstück aus.</p>
+          <div id="buildOptions"></div>
+        </section>
+        <section class="panel">
+          <h2>Expansion</h2>
+          <div id="expansionContent"></div>
+        </section>
+      </aside>
+    </main>
+    <p class="footer">Der Spielstand wird automatisch lokal in deinem Browser gespeichert.</p>
+  </div>
+  <script>
+    const canvas = document.getElementById('world');
+    const ctx = canvas.getContext('2d');
+    const moneyElement = document.getElementById('money');
+    const netIncomeElement = document.getElementById('netIncome');
+    const companyValueElement = document.getElementById('companyValue');
+    const dayElement = document.getElementById('day');
+    const employeesElement = document.getElementById('employees');
+    const totalEarnedElement = document.getElementById('totalEarned');
+    const speedButton = document.getElementById('speedBtn');
+    const selectionTitle = document.getElementById('selectionTitle');
+    const selectionContent = document.getElementById('selectionContent');
+    const buildOptions = document.getElementById('buildOptions');
+    const expansionContent = document.getElementById('expansionContent');
+    const toastElement = document.getElementById('toast');
+    const SAVE_KEY = 'tykoon-3d-save-v1';
+    const INITIAL_PLOTS = [0, 1, 3, 4];
+    const EXPANSION_ORDER = [2, 5, 8, 7, 6];
+    const BUILD_ORDER = ['cafe', 'shop', 'office', 'factory'];
+    const BUILDINGS = {
+      headquarters: { name: 'Hauptverwaltung', cost: 1500, income: 12, upkeep: 2, staff: 2, salary: 3, color: '#3b82f6', roof: '#1d4ed8', w: 1.8, d: 1.8, h: 1.8 },
+      cafe: { name: 'Café', cost: 1000, income: 20, upkeep: 2, staff: 2, salary: 3, color: '#f59e0b', roof: '#b45309', w: 1.7, d: 1.7, h: 1 },
+      shop: { name: 'Tech-Store', cost: 1800, income: 36, upkeep: 4, staff: 3, salary: 3.5, color: '#10b981', roof: '#047857', w: 1.8, d: 1.8, h: 1.3 },
+      office: { name: 'Büro', cost: 3000, income: 60, upkeep: 6, staff: 4, salary: 4, color: '#8b5cf6', roof: '#6d28d9', w: 1.9, d: 1.9, h: 2.1 },
+      factory: { name: 'Produktion', cost: 4800, income: 110, upkeep: 10, staff: 5, salary: 4.5, color: '#ef4444', roof: '#b91c1c', w: 2, d: 2, h: 1.4 }
+    };
+    const moneyFormatter = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    const view = { rotation: Math.PI / 4, zoom: 1, width: 0, height: 0 };
+    let state = loadGame() || defaultState();
+    let screenPositions = [];
+    let lastFrame = performance.now();
+    let uiTimer = 0;
+    let saveTimer = 0;
+    let toastTimer = null;
+    let drag = null;
+    let debtWarning = false;
+    let selectionSignature = '';
+    let buildSignature = '';
+    let expansionSignature = '';
+
+    function defaultState() {
+      return {
+        version: 1,
+        money: 5000,
+        day: 1,
+        speed: 1,
+        selectedPlot: 0,
+        totalEarned: 0,
+        plots: Array.from({ length: 9 }, (_, index) => ({
+          unlocked: INITIAL_PLOTS.includes(index),
+          type: index === 0 ? 'headquarters' : null,
+          level: index === 0 ? 1 : 0,
+          staff: index === 0 ? 2 : 0
+        }))
+      };
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed.version !== 1 || !Array.isArray(parsed.plots) || parsed.plots.length !== 9) return null;
+        return { ...defaultState(), ...parsed };
+      } catch {
+        return null;
+      }
+    }
+
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function formatMoney(value) {
+      return moneyFormatter.format(value);
+    }
+
+    function totals() {
+      let income = 0;
+      let upkeep = 0;
+      let employees = 0;
+      state.plots.forEach(plot => {
+        income += plotIncome(plot);
+        upkeep += plotUpkeep(plot);
+        employees += plot.staff;
+      });
+      return { income, upkeep, net: income - upkeep, employees };
+    }
+
+    function plotIncome(plot) {
+      if (!plot.type) return 0;
+      const def = BUILDINGS[plot.type];
+      return def.income * plot.level * Math.min(1, plot.staff / def.staff);
+    }
+
+    function plotUpkeep(plot) {
+      if (!plot.type) return 0;
+      const def = BUILDINGS[plot.type];
+      return def.upkeep * plot.level + plot.staff * def.salary;
+    }
+
+    function companyValue() {
+      let value = state.money;
+      state.plots.forEach(plot => {
+        if (!plot.type) return;
+        value += BUILDINGS[plot.type].cost * (1 + (plot.level - 1) * 0.6);
+      });
+      return value;
+    }
+
+    function upgradeCost(plot) {
+      return Math.round(BUILDINGS[plot.type].cost * 0.8 * plot.level);
+    }
+
+    function sellValue(plot) {
+      const def = BUILDINGS[plot.type];
+      return Math.round(def.cost * (1 + (plot.level - 1) * 0.6) * 0.5);
+    }
+
+    function expansionCost() {
+      const unlocked = state.plots.filter(plot => plot.unlocked).length;
+      return 1000 + Math.max(0, unlocked - 4) * 750;
+    }
+
+    function nextExpansion() {
+      return EXPANSION_ORDER.find(index => !state.plots[index].unlocked);
+    }
+
+    function showToast(message) {
+      toastElement.textContent = message;
+      toastElement.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastElement.classList.remove('show'), 2600);
+    }
+
+    function renderSelection(force = false) {
+      const plot = state.plots[state.selectedPlot];
+      const def = plot.type ? BUILDINGS[plot.type] : null;
+      const signature = `${state.selectedPlot}|${plot.unlocked}|${plot.type}|${plot.level}|${plot.staff}`;
+      if (force || signature !== selectionSignature) {
+        selectionSignature = signature;
+        if (!plot.unlocked) {
+          selectionTitle.textContent = 'Gesperrtes Grundstück';
+          selectionContent.innerHTML = '<p>Schalte dieses Grundstück über die Expansion frei, um hier zu bauen.</p>';
+        } else if (!plot.type) {
+          selectionTitle.textContent = `Grundstück ${state.selectedPlot + 1}`;
+          selectionContent.innerHTML = '<p>Dieses Grundstück ist bereit. Wähle unten einen Betrieb aus.</p>';
+        } else {
+          selectionTitle.textContent = `${def.name} · Stufe ${plot.level}`;
+          selectionContent.innerHTML = `
+            <div class="stat-grid">
+              <div><span>Einkommen</span><strong>${plotIncome(plot).toFixed(1)} €/s</strong></div>
+              <div><span>Kosten</span><strong>${plotUpkeep(plot).toFixed(1)} €/s</strong></div>
+              <div><span>Mitarbeiter</span><strong>${plot.staff}/${def.staff}</strong></div>
+              <div><span>Stufe</span><strong>${plot.level}/5</strong></div>
+            </div>
+            <div class="button-row">
+              <button data-action="hire">+ Personal · 250 €</button>
+              <button data-action="fire">− Personal</button>
+            </div>
+            <button class="primary wide" data-action="upgrade">${plot.level >= 5 ? 'Maximale Stufe' : `Aufwerten · ${formatMoney(upgradeCost(plot))}`}</button>
+            ${plot.type !== 'headquarters' ? `<button class="danger wide" data-action="sell">Verkaufen · ${formatMoney(sellValue(plot))}</button>` : ''}
+          `;
+        }
+      }
+      const hireButton = selectionContent.querySelector('[data-action="hire"]');
+      const fireButton = selectionContent.querySelector('[data-action="fire"]');
+      const upgradeButton = selectionContent.querySelector('[data-action="upgrade"]');
+      if (hireButton && def) hireButton.disabled = state.money < 250 || plot.staff >= def.staff;
+      if (fireButton && def) fireButton.disabled = plot.staff <= 0;
+      if (upgradeButton && def && plot.level < 5) upgradeButton.disabled = state.money < upgradeCost(plot);
+    }
+
+    function renderBuildOptions(force = false) {
+      const plot = state.plots[state.selectedPlot];
+      const signature = `${state.selectedPlot}|${plot.unlocked}|${plot.type}`;
+      if (force || signature !== buildSignature) {
+        buildSignature = signature;
+        buildOptions.innerHTML = BUILD_ORDER.map(type => {
+          const def = BUILDINGS[type];
+          return `<button class="build-option" data-type="${type}"><span>${def.name}<small>${def.income} €/s bei vollem Personal</small></span><span class="cost">${formatMoney(def.cost)}</span></button>`;
+        }).join('');
+      }
+      buildOptions.querySelectorAll('[data-type]').forEach(button => {
+        const def = BUILDINGS[button.dataset.type];
+        button.disabled = !plot.unlocked || Boolean(plot.type) || state.money < def.cost;
+      });
+    }
+
+    function renderExpansion(force = false) {
+      const next = nextExpansion();
+      if (force || next !== expansionSignature) {
+        expansionSignature = next;
+        if (next === undefined) {
+          expansionContent.innerHTML = '<p>Alle Grundstücke sind freigeschaltet. Baue dein Imperium weiter aus!</p>';
+        } else {
+          expansionContent.innerHTML = `<p>Grundstück ${next + 1} für ${formatMoney(expansionCost())} freischalten.</p><button class="primary wide" data-action="expand">Grundstück erweitern</button>`;
+        }
+      }
+      const button = expansionContent.querySelector('[data-action="expand"]');
+      if (button) button.disabled = state.money < expansionCost();
+    }
+
+    function updateUI(force = false) {
+      const totalsNow = totals();
+      moneyElement.textContent = formatMoney(state.money);
+      moneyElement.classList.toggle('negative', state.money < 0);
+      netIncomeElement.textContent = `${totalsNow.net >= 0 ? '+' : ''}${totalsNow.net.toFixed(1)} €/s`;
+      netIncomeElement.classList.toggle('negative', totalsNow.net < 0);
+      companyValueElement.textContent = formatMoney(companyValue());
+      dayElement.textContent = Math.floor(state.day);
+      employeesElement.textContent = totalsNow.employees;
+      totalEarnedElement.textContent = formatMoney(state.totalEarned);
+      speedButton.textContent = state.speed === 0 ? '▶ Fortsetzen' : `${state.speed}× Tempo`;
+      renderSelection(force);
+      renderBuildOptions(force);
+      renderExpansion(force);
+    }
+
+    function build(type) {
+      const plot = state.plots[state.selectedPlot];
+      const def = BUILDINGS[type];
+      if (!plot.unlocked || plot.type) return;
+      if (state.money < def.cost) return showToast('Nicht genug Geld für diesen Betrieb.');
+      state.money -= def.cost;
+      plot.type = type;
+      plot.level = 1;
+      plot.staff = 0;
+      saveGame();
+      updateUI(true);
+      showToast(`${def.name} gebaut. Stelle jetzt Personal ein.`);
+    }
+
+    function hire() {
+      const plot = state.plots[state.selectedPlot];
+      if (!plot.type) return;
+      const def = BUILDINGS[plot.type];
+      if (plot.staff >= def.staff) return showToast('Für diesen Betrieb wird genug Personal benötigt.');
+      if (state.money < 250) return showToast('Nicht genug Geld für eine Neueinstellung.');
+      state.money -= 250;
+      plot.staff += 1;
+      saveGame();
+      updateUI(true);
+    }
+
+    function fire() {
+      const plot = state.plots[state.selectedPlot];
+      if (!plot.type || plot.staff <= 0) return;
+      plot.staff -= 1;
+      saveGame();
+      updateUI(true);
+    }
+
+    function upgrade() {
+      const plot = state.plots[state.selectedPlot];
+      if (!plot.type || plot.level >= 5) return;
+      const cost = upgradeCost(plot);
+      if (state.money < cost) return showToast('Nicht genug Geld für die Aufwertung.');
+      state.money -= cost;
+      plot.level += 1;
+      saveGame();
+      updateUI(true);
+      showToast(`${BUILDINGS[plot.type].name} auf Stufe ${plot.level} aufgewertet.`);
+    }
+
+    function sell() {
+      const plot = state.plots[state.selectedPlot];
+      if (!plot.type || plot.type === 'headquarters') return;
+      const def = BUILDINGS[plot.type];
+      const refund = sellValue(plot);
+      if (!confirm(`${def.name} für ${formatMoney(refund)} verkaufen?`)) return;
+      state.money += refund;
+      plot.type = null;
+      plot.level = 0;
+      plot.staff = 0;
+      saveGame();
+      updateUI(true);
+      showToast(`${def.name} verkauft.`);
+    }
+
+    function expand() {
+      const next = nextExpansion();
+      if (next === undefined) return;
+      const cost = expansionCost();
+      if (state.money < cost) return showToast('Nicht genug Geld für die Expansion.');
+      state.money -= cost;
+      state.plots[next].unlocked = true;
+      state.selectedPlot = next;
+      saveGame();
+      updateUI(true);
+      showToast(`Grundstück ${next + 1} freigeschaltet.`);
+    }
+
+    function resetGame() {
+      if (!confirm('Wirklich den gesamten Spielstand löschen?')) return;
+      localStorage.removeItem(SAVE_KEY);
+      state = defaultState();
+      debtWarning = false;
+      selectionSignature = '';
+      buildSignature = '';
+      expansionSignature = '';
+      view.rotation = Math.PI / 4;
+      view.zoom = 1;
+      updateUI(true);
+      showToast('Neues Unternehmen gestartet.');
+    }
+
+    function shadeColor(hex, percent) {
+      const number = parseInt(hex.slice(1), 16);
+      const r = (number >> 16) & 255;
+      const g = (number >> 8) & 255;
+      const b = number & 255;
+      const target = percent < 0 ? 0 : 255;
+      const amount = Math.abs(percent) / 100;
+      const mix = channel => Math.round((target - channel) * amount + channel);
+      return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+    }
+
+    function project(x, y, z) {
+      const cos = Math.cos(view.rotation);
+      const sin = Math.sin(view.rotation);
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      const scale = Math.min(view.width / 10.5, view.height / 8.5) * view.zoom;
+      return {
+        x: view.width / 2 + rx * scale,
+        y: view.height * 0.53 + (rz * 0.55 - y) * scale,
+        depth: rz * 0.55 + y * 0.8,
+        scale
+      };
+    }
+
+    function plotPosition(index) {
+      const row = Math.floor(index / 3);
+      const column = index % 3;
+      return { x: (column - 1) * 2.6, z: (row - 1) * 2.6 };
+    }
+
+    function polygon(points, fill, stroke = 'rgba(15, 23, 42, 0.14)', lineWidth = 1) {
+      if (!points.length) return;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      points.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+    }
+
+    function drawBox(x, y, z, w, h, d, color) {
+      const x0 = x - w / 2;
+      const x1 = x + w / 2;
+      const z0 = z - d / 2;
+      const z1 = z + d / 2;
+      const y0 = y;
+      const y1 = y + h;
+      const faces = [
+        { points: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], color: shadeColor(color, 24) },
+        { points: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], color: shadeColor(color, -20) },
+        { points: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], color: shadeColor(color, -4) },
+        { points: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], color: shadeColor(color, -34) },
+        { points: [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], color: shadeColor(color, -14) }
+      ];
+      const rendered = faces.map(face => {
+        const projected = face.points.map(point => project(point[0], point[1], point[2]));
+        return {
+          points: projected,
+          color: face.color,
+          depth: projected.reduce((sum, point) => sum + point.depth, 0) / projected.length
+        };
+      }).sort((a, b) => a.depth - b.depth);
+      rendered.forEach(face => polygon(face.points, face.color));
+    }
+
+    function drawShadow(x, z, w, d) {
+      const points = [
+        [x - w / 2 + 0.12, 0.015, z - d / 2 + 0.12],
+        [x + w / 2 + 0.12, 0.015, z - d / 2 + 0.12],
+        [x + w / 2 + 0.12, 0.015, z + d / 2 + 0.12],
+        [x - w / 2 + 0.12, 0.015, z + d / 2 + 0.12]
+      ].map(point => project(point[0], point[1], point[2]));
+      polygon(points, 'rgba(15, 23, 42, 0.18)', null);
+    }
+
+    function drawTileOutline(x, z, color) {
+      const size = 2.34;
+      const points = [
+        [x - size / 2, 0.025, z - size / 2],
+        [x + size / 2, 0.025, z - size / 2],
+        [x + size / 2, 0.025, z + size / 2],
+        [x - size / 2, 0.025, z + size / 2]
+      ].map(point => project(point[0], point[1], point[2]));
+      polygon(points, 'rgba(0, 0, 0, 0)', color, 3);
+    }
+
+    function drawWindows(position, def, height) {
+      const cos = Math.cos(view.rotation);
+      const sin = Math.sin(view.rotation);
+      const sides = [
+        { normal: [0, 0, 1], width: def.w },
+        { normal: [0, 0, -1], width: def.w },
+        { normal: [1, 0, 0], width: def.d },
+        { normal: [-1, 0, 0], width: def.d }
+      ];
+      const rows = Math.max(1, Math.floor(height / 0.55));
+      const columns = 3;
+      sides.forEach(side => {
+        const facing = side.normal[0] * sin + side.normal[2] * cos;
+        if (facing <= 0.05) return;
+        const centerX = position.x + side.normal[0] * (def.w / 2 + 0.012);
+        const centerZ = position.z + side.normal[2] * (def.d / 2 + 0.012);
+        const right = side.normal[2] !== 0 ? [1, 0] : [0, 1];
+        for (let row = 0; row < rows; row += 1) {
+          for (let column = 0; column < columns; column += 1) {
+            const offset = ((column + 0.5) / columns - 0.5) * side.width * 0.78;
+            const x = centerX + right[0] * offset;
+            const z = centerZ + right[1] * offset;
+            const y = 0.24 + row * ((height - 0.35) / rows);
+            const halfWidth = side.width / columns * 0.22;
+            const halfHeight = 0.105;
+            const points = [
+              [x - right[0] * halfWidth, y - halfHeight, z - right[1] * halfWidth],
+              [x + right[0] * halfWidth, y - halfHeight, z + right[1] * halfWidth],
+              [x + right[0] * halfWidth, y + halfHeight, z + right[1] * halfWidth],
+              [x - right[0] * halfWidth, y + halfHeight, z - right[1] * halfWidth]
+            ].map(point => project(point[0], point[1], point[2]));
+            polygon(points, '#dbeafe', '#1e3a8a', 0.7);
+          }
+        }
+      });
+    }
+
+    function roundedRect(x, y, w, h, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawLabel(x, y, text, background) {
+      ctx.font = '600 12px system-ui, sans-serif';
+      const width = ctx.measureText(text).width + 18;
+      const height = 25;
+      const left = Math.max(4, Math.min(view.width - width - 4, x - width / 2));
+      const top = Math.max(4, y - height);
+      roundedRect(left, top, width, height, 8);
+      ctx.fillStyle = background;
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, left + width / 2, top + height / 2);
+    }
+
+    function drawBuilding(index, labels) {
+      const plot = state.plots[index];
+      const def = BUILDINGS[plot.type];
+      const position = plotPosition(index);
+      const height = def.h + (plot.level - 1) * 0.12;
+      drawShadow(position.x, position.z, def.w + 0.35, def.d + 0.35);
+      drawBox(position.x, 0, position.z, def.w, height, def.d, def.color);
+      drawWindows(position, def, height);
+      drawBox(position.x, height, position.z, def.w * 0.55, 0.18, def.d * 0.55, def.roof);
+      if (plot.type === 'headquarters' || plot.type === 'office') {
+        drawBox(position.x + 0.42, height + 0.18, position.z, 0.07, 0.65, 0.07, '#64748b');
+      }
+      if (plot.type === 'factory') {
+        drawBox(position.x + 0.55, height, position.z - 0.42, 0.34, 0.85, 0.34, '#7f1d1d');
+      }
+      if (plot.type === 'shop') {
+        drawBox(position.x - 0.45, height + 0.18, position.z + 0.35, 0.5, 0.28, 0.12, '#fbbf24');
+      }
+      labels.push({ x: position.x, y: height + 0.55, z: position.z, text: `${def.name} · L${plot.level}`, color: def.roof });
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(rect.width * dpr);
+      const height = Math.round(rect.height * dpr);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      view.width = rect.width;
+      view.height = rect.height;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function render() {
+      resizeCanvas();
+      if (!view.width || !view.height) return;
+      const gradient = ctx.createLinearGradient(0, 0, 0, view.height);
+      gradient.addColorStop(0, '#bfdbfe');
+      gradient.addColorStop(1, '#f0f9ff');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, view.width, view.height);
+      ctx.beginPath();
+      ctx.arc(view.width * 0.84, view.height * 0.16, 42, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.fill();
+      drawBox(0, -0.35, 0, 10.5, 0.25, 10.5, '#cbd5e1');
+      const labels = [];
+      const items = [];
+      state.plots.forEach((plot, index) => {
+        const position = plotPosition(index);
+        const depth = project(position.x, 0, position.z).depth;
+        items.push({ depth, draw: () => {
+          const color = !plot.unlocked ? '#cbd5e1' : index === state.selectedPlot ? '#fde68a' : plot.type ? '#e2e8f0' : '#bbf7d0';
+          drawBox(position.x, -0.12, position.z, 2.25, 0.12, 2.25, color);
+          if (index === state.selectedPlot) drawTileOutline(position.x, position.z, '#d97706');
+          if (!plot.unlocked) labels.push({ x: position.x, y: 0.3, z: position.z, text: 'Gesperrt', color: '#64748b' });
+          if (plot.unlocked && !plot.type) labels.push({ x: position.x, y: 0.3, z: position.z, text: '+ Bauen', color: '#16a34a' });
+        } });
+        if (plot.type) items.push({ depth: depth + 0.01, draw: () => drawBuilding(index, labels) });
+      });
+      items.sort((a, b) => a.depth - b.depth);
+      items.forEach(item => item.draw());
+      labels.sort((a, b) => project(a.x, a.y, a.z).depth - project(b.x, b.y, b.z).depth);
+      labels.forEach(label => {
+        const point = project(label.x, label.y, label.z);
+        drawLabel(point.x, point.y, label.text, label.color);
+      });
+      screenPositions = state.plots.map((_, index) => {
+        const position = plotPosition(index);
+        const point = project(position.x, 0.2, position.z);
+        return { index, x: point.x, y: point.y };
+      });
+    }
+
+    function selectPlotAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      let closest = null;
+      let distance = Infinity;
+      screenPositions.forEach(position => {
+        const current = Math.hypot(position.x - x, position.y - y);
+        if (current < distance) {
+          distance = current;
+          closest = position;
+        }
+      });
+      if (closest && distance < 65) {
+        state.selectedPlot = closest.index;
+        updateUI(true);
+      }
+    }
+
+    function update(dt) {
+      if (state.speed === 0) return;
+      const scaled = dt * state.speed;
+      const totalsNow = totals();
+      state.money += totalsNow.net * scaled;
+      state.totalEarned += totalsNow.income * scaled;
+      state.day += scaled / 30;
+      if (state.money < 0 && !debtWarning) {
+        debtWarning = true;
+        showToast('Achtung: Dein Unternehmen ist im Minusbereich.');
+      } else if (state.money >= 0) {
+        debtWarning = false;
+      }
+    }
+
+    function frame(now) {
+      const dt = Math.min(0.1, (now - lastFrame) / 1000);
+      lastFrame = now;
+      update(dt);
+      uiTimer += dt;
+      saveTimer += dt;
+      if (uiTimer >= 0.25) {
+        updateUI();
+        uiTimer = 0;
+      }
+      if (saveTimer >= 10) {
+        saveGame();
+        saveTimer = 0;
+      }
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    selectionContent.addEventListener('click', event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      if (button.dataset.action === 'hire') hire();
+      if (button.dataset.action === 'fire') fire();
+      if (button.dataset.action === 'upgrade') upgrade();
+      if (button.dataset.action === 'sell') sell();
+    });
+
+    buildOptions.addEventListener('click', event => {
+      const button = event.target.closest('[data-type]');
+      if (button) build(button.dataset.type);
+    });
+
+    expansionContent.addEventListener('click', event => {
+      if (event.target.closest('[data-action="expand"]')) expand();
+    });
+
+    speedButton.addEventListener('click', () => {
+      const speeds = [0, 1, 2, 4];
+      state.speed = speeds[(speeds.indexOf(state.speed) + 1) % speeds.length];
+      saveGame();
+      updateUI(true);
+    });
+
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      saveGame();
+      showToast('Spiel lokal gespeichert.');
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', resetGame);
+    document.getElementById('rotateLeft').addEventListener('click', () => { view.rotation -= Math.PI / 2; });
+    document.getElementById('rotateRight').addEventListener('click', () => { view.rotation += Math.PI / 2; });
+    document.getElementById('zoomIn').addEventListener('click', () => { view.zoom = Math.min(1.6, view.zoom + 0.1); });
+    document.getElementById('zoomOut').addEventListener('click', () => { view.zoom = Math.max(0.65, view.zoom - 0.1); });
+
+    canvas.addEventListener('pointerdown', event => {
+      drag = { startX: event.clientX, startY: event.clientY, lastX: event.clientX, moved: false };
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (!drag) return;
+      if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > 5) drag.moved = true;
+      const dx = event.clientX - drag.lastX;
+      if (drag.moved) view.rotation += dx * 0.008;
+      drag.lastX = event.clientX;
+    });
+
+    canvas.addEventListener('pointerup', event => {
+      if (drag && !drag.moved) selectPlotAt(event.clientX, event.clientY);
+      drag = null;
+    });
+
+    canvas.addEventListener('pointercancel', () => { drag = null; });
+    window.addEventListener('beforeunload', saveGame);
+
+    updateUI(true);
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
